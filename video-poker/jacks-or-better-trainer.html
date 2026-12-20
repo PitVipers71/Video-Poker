@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jacks or Better Trainer</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#070d2e; --panel:#101a58; --panel2:#0c1445; --ink:#f4f6ff; --muted:#9aa6d8;
+  --gold:#ffd23f; --red:#d7263d; --green:#35d07f; --orange:#ff9f43; --line:#24317f;
+}
+html,body{margin:0;background:radial-gradient(1200px 600px at 50% -100px,#18267a 0%,var(--bg) 60%) fixed;color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh}
+body{display:flex;justify-content:center}
+#app{width:100%;max-width:480px;padding:12px 12px 48px}
+button{font:inherit;color:inherit;cursor:pointer}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.title{font-weight:800;letter-spacing:.3px;font-size:18px}
+.tag{background:var(--gold);color:#1a1a1a;border-radius:6px;padding:1px 7px;font-size:13px;margin-left:6px;font-weight:800}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:7px 12px;font-size:14px}
+.ghost:disabled{opacity:.35;cursor:not-allowed}
+.ghost.on{border-color:var(--gold);color:var(--gold)}
+
+.stats{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:6px;margin-bottom:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}
+.stat .k{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-size:18px;font-weight:800;margin-top:2px;white-space:nowrap}
+.stat .s{font-size:11px;color:var(--muted);margin-top:1px}
+.pos{color:var(--green)} .neg{color:#ff6b7d}
+
+.pay{display:grid;grid-template-columns:1fr auto;border:2px solid var(--gold);border-radius:10px;overflow:hidden;background:#0a1250;margin-bottom:12px}
+.pay .n{padding:3px 10px;font-weight:800;font-size:13px;color:var(--gold);letter-spacing:.3px;text-transform:uppercase}
+.pay .p{padding:3px 12px;text-align:right;font-weight:800;font-size:13px;background:var(--red);color:#fff;border-left:2px solid var(--gold)}
+.pay .win{background:#fff!important;color:#000!important}
+.pay .jb{color:#fff}
+
+.table{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.slot{display:flex;flex-direction:column;align-items:stretch}
+.lbl{height:18px;text-align:center;font-size:11px;font-weight:800;letter-spacing:1px;color:var(--gold)}
+.lbl.best{color:var(--green)}
+.card{position:relative;aspect-ratio:5/7;width:100%;border-radius:10px;border:2px solid #cfd6ff;background:#fff;color:#111;padding:0;overflow:hidden;
+  box-shadow:0 4px 10px rgba(0,0,0,.4);transition:transform .12s,box-shadow .12s;font-family:inherit}
+.card.red{color:#d11a2a}
+.card .corner{position:absolute;top:4px;left:6px;display:flex;flex-direction:column;align-items:center;line-height:1;font-weight:800;font-size:clamp(16px,5.4vw,26px)}
+.card .corner i{font-style:normal;font-size:.8em;margin-top:1px}
+.card .big{position:absolute;left:0;right:0;bottom:12%;text-align:center;font-size:clamp(30px,10.5vw,54px);line-height:1}
+.card.held{transform:translateY(-6px);box-shadow:0 0 0 3px var(--gold),0 8px 16px rgba(0,0,0,.5)}
+.card.hint{box-shadow:0 0 0 3px var(--green),0 0 18px rgba(53,208,127,.6)}
+.card.held.hint{box-shadow:0 0 0 3px var(--gold),0 0 0 6px var(--green)}
+.card.back{background:repeating-linear-gradient(45deg,#1a2a9c 0 7px,#2438c4 7px 14px);border-color:#cfd6ff}
+.card:disabled{cursor:default}
+.card.fresh{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:rotateY(90deg) scale(.9);opacity:.2}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.card.fresh{animation:none}}
+
+.msg{min-height:44px;margin:12px 0 8px;text-align:center;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center}
+.msg small{display:block;color:var(--muted);font-weight:500;font-size:13px}
+.hintbox{background:rgba(53,208,127,.12);border:1px solid var(--green);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:14px;line-height:1.4}
+.controls{display:flex;gap:8px;align-items:stretch;margin-bottom:12px}
+.main{flex:1;border:0;border-radius:14px;padding:15px 12px;font-size:19px;font-weight:900;letter-spacing:.8px;
+  background:linear-gradient(#ffe26b,#ffb800);color:#2b1d00;box-shadow:0 4px 0 #a97800}
+.main:active{transform:translateY(2px);box-shadow:0 2px 0 #a97800}
+.hintbtn{border:1px solid var(--green);background:rgba(53,208,127,.1);color:var(--green);border-radius:14px;padding:0 16px;font-weight:800;font-size:15px}
+
+.coach{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.scoreRow{display:flex;gap:14px;align-items:center}
+.scoreBig{flex:0 0 auto;width:76px;height:76px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border:4px solid currentColor;font-weight:900;font-size:30px;line-height:1}
+.scoreBig span{font-size:10px;font-weight:700;color:var(--muted);margin-top:2px}
+.tier{font-weight:800;font-size:17px;margin-bottom:3px}
+.ctext{font-size:14px;line-height:1.45;color:#dfe5ff}
+.ctext b{color:#fff}
+.detailbtn{width:100%;margin-top:12px;background:transparent;border:1px solid var(--gold);color:var(--gold);border-radius:12px;padding:10px;font-weight:800;font-size:15px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);text-align:left;padding:4px 4px}
+td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:top}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.you td{background:rgba(255,210,63,.10)}
+tr.best td:first-child{color:var(--green)}
+.cardsline{margin-top:3px}
+.chip{display:inline-block;background:#fff;color:#111;border-radius:5px;padding:0 5px;margin-right:3px;font-weight:800;font-size:12.5px;line-height:19px}
+.chip.r{color:#d11a2a}
+.note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4}
+.you-tag{font-size:10px;background:var(--gold);color:#1a1a1a;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:800;vertical-align:1px}
+
+footer{display:flex;gap:8px;justify-content:space-between;align-items:center}
+.danger{border-color:#ff6b7d;color:#ff6b7d}
+
+/* options screen */
+h1{margin:6px 0 2px;font-size:28px;letter-spacing:.3px}
+.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+.sec{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.opt{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:13px;margin-bottom:8px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--gold);background:#16226b}
+.opt input{margin-top:4px;width:20px;height:20px;accent-color:#ffb800;flex:0 0 auto}
+.opt b{display:block;font-size:16px}
+.opt span{display:block;color:var(--muted);font-size:13px;margin-top:2px;line-height:1.35}
+details{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:14px 0;color:#dfe5ff;font-size:13.5px;line-height:1.5}
+summary{cursor:pointer;font-weight:700}
+.startrow{margin-top:18px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+(function(){
+'use strict';
+
+// ==CORE==
+const SUITS=['♣','♦','♥','♠'];            // suit index = floor(card/13); 1 and 2 are red
+const RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const PLURAL=['2s','3s','4s','5s','6s','7s','8s','9s','10s','Jacks','Queens','Kings','Aces'];
+const CAT_NAMES=['No win','Jacks or Better','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Straight Flush','Royal Flush'];
+// payout as a multiple of the bet (5 coins max-coin schedule: royal = 800 coins = 160x the bet)
+const PAYS={'85':[0,1,2,3,4,5,8,25,50,160],'96':[0,1,2,3,4,6,9,25,50,160]};
+const BET=20;
+
+function evalCat(a,b,c,d,e){
+  const s=(a/13)|0;
+  const flush=(((b/13)|0)===s)&&(((c/13)|0)===s)&&(((d/13)|0)===s)&&(((e/13)|0)===s);
+  let r0=a%13,r1=b%13,r2=c%13,r3=d%13,r4=e%13,t;
+  if(r0>r1){t=r0;r0=r1;r1=t}
+  if(r3>r4){t=r3;r3=r4;r4=t}
+  if(r2>r4){t=r2;r2=r4;r4=t}
+  if(r2>r3){t=r2;r2=r3;r3=t}
+  if(r1>r4){t=r1;r1=r4;r4=t}
+  if(r0>r3){t=r0;r0=r3;r3=t}
+  if(r0>r2){t=r0;r0=r2;r2=t}
+  if(r1>r3){t=r1;r1=r3;r3=t}
+  if(r1>r2){t=r1;r1=r2;r2=t}
+  const e01=r0===r1?1:0,e12=r1===r2?1:0,e23=r2===r3?1:0,e34=r3===r4?1:0;
+  const eq=e01+e12+e23+e34;
+  if(eq===0){
+    const straight=(r4-r0===4)||(r0===0&&r1===1&&r2===2&&r3===3&&r4===12);
+    if(straight){ if(flush) return (r0===8)?9:8; return 4; }
+    return flush?5:0;
+  }
+  if(eq===1){
+    const pr=e01?r0:e12?r1:e23?r2:r3;
+    return pr>=9?1:0;
+  }
+  if(eq===2){
+    if((e01&&e12)||(e12&&e23)||(e23&&e34)) return 3;
+    return 2;
+  }
+  // eq===3
+  if(e01&&e34) return 6;
+  return 7;
+}
+
+// Exact EV (in multiples of the bet) of all 32 hold patterns, by full enumeration of draws.
+function analyze(hand,variant){
+  const pays=PAYS[variant];
+  const inHand=new Array(52).fill(false);
+  hand.forEach(c=>{inHand[c]=true});
+  const rem=[];
+  for(let c=0;c<52;c++) if(!inHand[c]) rem.push(c);
+  const n=rem.length;
+  const h=[0,0,0,0,0];
+  const evByMask=new Array(32);
+  for(let mask=0;mask<32;mask++){
+    let m=0;
+    for(let i=0;i<5;i++) if((mask>>i)&1) h[m++]=hand[i];
+    let total=0,count=0;
+    if(m===5){ total=pays[evalCat(h[0],h[1],h[2],h[3],h[4])]; count=1; }
+    else{
+      const rec=(start,pos)=>{
+        if(pos===5){ total+=pays[evalCat(h[0],h[1],h[2],h[3],h[4])]; count++; return; }
+        const last=n-(5-pos);
+        for(let i=start;i<=last;i++){ h[pos]=rem[i]; rec(i+1,pos+1); }
+      };
+      rec(0,m);
+    }
+    evByMask[mask]=total/count;
+  }
+  const list=evByMask.map((ev,mask)=>({mask,ev})).sort((x,y)=>{
+    const d=y.ev-x.ev; return Math.abs(d)>1e-9?d:x.mask-y.mask;
+  });
+  return {evByMask,list};
+}
+
+function scoreFromLoss(loss){
+  if(loss<1e-9) return 100;
+  return Math.max(1,Math.min(99,Math.round(100*Math.exp(-5*loss))));
+}
+
+function spanOf(ranks){
+  const a=ranks[ranks.length-1]-ranks[0];
+  if(ranks[ranks.length-1]===12){
+    const low=[-1].concat(ranks.slice(0,-1));
+    return Math.min(a,low[low.length-1]-low[0]);
+  }
+  return a;
+}
+
+function describeHold(hand,mask){
+  const cs=[];
+  for(let i=0;i<5;i++) if((mask>>i)&1) cs.push(hand[i]);
+  const n=cs.length;
+  if(n===0) return 'Discard all five';
+  if(n===5){ const cat=evalCat(cs[0],cs[1],cs[2],cs[3],cs[4]); return cat?CAT_NAMES[cat]+' (stand pat)':'All five cards'; }
+  const ranks=cs.map(c=>c%13).sort((a,b)=>a-b);
+  const suited=cs.every(c=>((c/13)|0)===((cs[0]/13)|0));
+  const cnt={}; ranks.forEach(r=>{cnt[r]=(cnt[r]||0)+1});
+  const g=Object.keys(cnt).map(r=>({r:+r,k:cnt[r]})).sort((a,b)=>b.k-a.k||b.r-a.r);
+  if(g[0].k===4) return 'Four '+PLURAL[g[0].r];
+  if(g[0].k===3) return 'Three '+PLURAL[g[0].r]+(n>3?' + kicker':'');
+  if(g[0].k===2&&g[1]&&g[1].k===2) return 'Two pair ('+PLURAL[g[0].r]+' & '+PLURAL[g[1].r]+')';
+  if(g[0].k===2) return 'Pair of '+PLURAL[g[0].r]+(n>2?' + '+(n-2)+' kicker'+(n>3?'s':''):'');
+  const sp=spanOf(ranks);
+  if(n===4){
+    if(suited){ if(ranks[0]>=8) return '4 to a royal flush'; if(sp<=4) return '4 to a straight flush'; return '4 to a flush'; }
+    if(sp===3) return ranks[3]===12?'4 to a straight (one end)':'4 to a straight (open-ended)';
+    if(sp===4) return 'Inside straight draw';
+    return 'Four unrelated cards';
+  }
+  if(n===3){
+    if(suited){ if(ranks[0]>=8) return '3 to a royal flush'; if(sp<=4) return '3 to a straight flush'; return '3 suited cards'; }
+    if(ranks[0]>=9) return '3 high cards (J+)';
+    return 'Three unrelated cards';
+  }
+  if(n===2){
+    if(suited){ if(ranks[0]>=9) return 'Suited high cards'; if(ranks[0]>=8) return 'Suited 10+ cards'; return 'Two suited cards'; }
+    if(ranks[0]>=9) return 'Two high cards (J+)';
+    return 'Two unrelated cards';
+  }
+  return ranks[0]>=9?'High card ('+RANKS[ranks[0]]+')':'Single low card';
+}
+// ==/CORE==
+
+/* ---------- state ---------- */
+const STORE_KEY='jobTrainerV1';
+const START_BANK=1000;
+const defStats=()=>({balance:START_BANK,hands:0,scoreSum:0,perfect:0});
+const S={
+  screen:'options', variant:'85', hintOpt:false,
+  phase:'ready',            // ready | dealt | done
+  deck:[], hand:[], held:[false,false,false,false,false], fresh:[false,false,false,false,false],
+  analysis:null, hintShown:false, hintUsed:false, result:null, coach:null, showDetail:false, resetArm:false,
+  stats:defStats()
+};
+let mem=null;
+function save(){
+  const data=JSON.stringify({variant:S.variant,hintOpt:S.hintOpt,stats:S.stats});
+  try{ localStorage.setItem(STORE_KEY,data); }catch(e){ mem=data; }
+}
+function load(){
+  let raw=null;
+  try{ raw=localStorage.getItem(STORE_KEY); }catch(e){ raw=mem; }
+  if(!raw) return;
+  try{
+    const d=JSON.parse(raw);
+    if(d.variant==='85'||d.variant==='96') S.variant=d.variant;
+    S.hintOpt=!!d.hintOpt;
+    if(d.stats&&typeof d.stats.balance==='number') S.stats=Object.assign(defStats(),d.stats);
+  }catch(e){}
+}
+
+/* ---------- helpers ---------- */
+function rand(n){
+  if(window.crypto&&crypto.getRandomValues){
+    const a=new Uint32Array(1), lim=Math.floor(4294967296/n)*n;
+    do{ crypto.getRandomValues(a); }while(a[0]>=lim);
+    return a[0]%n;
+  }
+  return Math.floor(Math.random()*n);
+}
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=rand(i+1); const t=arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
+function money(n,dec){
+  dec=dec||0;
+  const s=Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+  return (n<0?'-':'')+'$'+s;
+}
+function signed(n,dec){ return (n>0?'+':'')+money(n,dec); }
+function isRed(c){ const s=(c/13)|0; return s===1||s===2; }
+function chips(hand,mask){
+  const cs=[]; for(let i=0;i<5;i++) if((mask>>i)&1) cs.push(hand[i]);
+  if(!cs.length) return '<span class="chip">—</span>';
+  cs.sort((a,b)=>(b%13)-(a%13));
+  return cs.map(c=>'<span class="chip'+(isRed(c)?' r':'')+'">'+RANKS[c%13]+SUITS[(c/13)|0]+'</span>').join('');
+}
+function heldMask(){ let m=0; for(let i=0;i<5;i++) if(S.held[i]) m|=(1<<i); return m; }
+function getAnalysis(){ if(!S.analysis) S.analysis=analyze(S.hand,S.variant); return S.analysis; }
+function tier(score){
+  if(score>=100) return {l:'Perfect',c:'var(--green)'};
+  if(score>=90) return {l:'Great',c:'var(--green)'};
+  if(score>=75) return {l:'Solid',c:'var(--gold)'};
+  if(score>=50) return {l:'Costly',c:'var(--orange)'};
+  return {l:'Big mistake',c:'#ff6b7d'};
+}
+const vlabel=()=>S.variant==='85'?'8/5':'9/6';
+
+/* ---------- actions ---------- */
+function deal(){
+  const deck=shuffle(Array.from({length:52},(_,i)=>i));
+  S.deck=deck; S.hand=deck.slice(0,5);
+  S.held=[false,false,false,false,false]; S.fresh=[false,false,false,false,false];
+  S.phase='dealt'; S.analysis=null; S.hintShown=false; S.hintUsed=false;
+  S.result=null; S.coach=null; S.showDetail=false;
+  render();
+  const mine=S.hand;
+  setTimeout(()=>{ if(S.phase==='dealt'&&S.hand===mine) getAnalysis(); },60);
+}
+function toggleHold(i){
+  if(S.phase!=='dealt') return;
+  S.held[i]=!S.held[i]; render();
+}
+function draw(){
+  if(S.phase!=='dealt') return;
+  const a=getAnalysis();
+  const mask=heldMask();
+  const hand=S.hand.slice(); let k=5;
+  const fresh=[false,false,false,false,false];
+  for(let i=0;i<5;i++) if(!S.held[i]){ hand[i]=S.deck[k++]; fresh[i]=true; }
+  const cat=evalCat(hand[0],hand[1],hand[2],hand[3],hand[4]);
+  const payout=PAYS[S.variant][cat]*BET;
+  const best=a.list[0];
+  const chosen=a.evByMask[mask];
+  const loss=Math.max(0,best.ev-chosen);
+  const score=scoreFromLoss(loss);
+  let rank=1; for(const e of a.list){ if(e.ev>chosen+1e-9) rank++; }
+  const dealt=S.hand;
+  S.coach={score,loss,rank,mask,bestMask:best.mask,chosenEv:chosen,bestEv:best.ev,dealt,hintUsed:S.hintUsed,optimal:loss<1e-9};
+  S.result={cat,payout,final:hand};
+  S.hand=hand; S.fresh=fresh; S.phase='done'; S.showDetail=false;
+  const st=S.stats;
+  st.hands++; st.scoreSum+=score; if(S.coach.optimal) st.perfect++;
+  st.balance+=payout-BET;
+  save(); render();
+  requestAnimationFrame(()=>{ const el=document.querySelector('.coach'); if(el&&el.scrollIntoView) el.scrollIntoView({behavior:'smooth',block:'nearest'}); });
+}
+function showHint(){
+  if(S.phase!=='dealt') return;
+  getAnalysis(); S.hintShown=true; S.hintUsed=true; render();
+}
+function resetStats(){
+  if(!S.resetArm){
+    S.resetArm=true; render();
+    setTimeout(()=>{ if(S.resetArm){ S.resetArm=false; render(); } },3000);
+    return;
+  }
+  S.resetArm=false; S.stats=defStats(); save(); render();
+}
+
+/* ---------- views ---------- */
+function cardHTML(i){
+  const c=S.hand[i];
+  if(S.phase==='ready'&&!S.result){
+    return '<div class="slot"><div class="lbl"></div><button class="card back" disabled aria-label="Face-down card"></button></div>';
+  }
+  const held=S.held[i]&&S.phase!=='ready';
+  let hintCls='',lbl='';
+  if(S.phase==='dealt'&&S.hintShown&&S.analysis){
+    if((S.analysis.list[0].mask>>i)&1) hintCls=' hint';
+  }
+  if(S.phase==='dealt'&&held) lbl='HELD';
+  if(S.phase==='dealt'&&hintCls&&!held) lbl='<span class="best">BEST</span>';
+  if(S.phase==='done'&&S.coach&&((S.coach.mask>>i)&1)) lbl='HELD';
+  const r=RANKS[c%13], su=SUITS[(c/13)|0];
+  return '<div class="slot"><div class="lbl">'+lbl+'</div>'+
+    '<button class="card'+(isRed(c)?' red':'')+(held?' held':'')+hintCls+(S.fresh[i]?' fresh':'')+'" data-a="hold" data-i="'+i+'"'+(S.phase==='dealt'?'':' disabled')+
+    ' aria-label="'+r+' of '+su+(held?', held':'')+'">'+
+    '<span class="corner">'+r+'<i>'+su+'</i></span><span class="big">'+su+'</span></button></div>';
+}
+
+function payHTML(){
+  const p=PAYS[S.variant];
+  let h='<div class="pay">';
+  [9,8,7,6,5,4,3,2,1].forEach(cat=>{
+    const win=S.phase==='done'&&S.result&&S.result.cat===cat?' win':'';
+    h+='<div class="n'+win+'">'+CAT_NAMES[cat]+'</div><div class="p'+win+'">'+money(p[cat]*BET)+'</div>';
+  });
+  return h+'</div>';
+}
+
+function statsHTML(){
+  const st=S.stats, net=st.balance-START_BANK;
+  const avg=st.hands?(st.scoreSum/st.hands).toFixed(1):'—';
+  const pct=st.hands?Math.round(100*st.perfect/st.hands)+'%':'—';
+  return '<section class="stats">'+
+    '<div class="stat"><div class="k">Balance</div><div class="v">'+money(st.balance)+'</div><div class="s '+(net>0?'pos':net<0?'neg':'')+'">'+(net===0?'even':signed(net)+' net')+'</div></div>'+
+    '<div class="stat"><div class="k">Hands</div><div class="v">'+st.hands+'</div><div class="s">$'+BET+' bet</div></div>'+
+    '<div class="stat"><div class="k">Avg score</div><div class="v">'+avg+'</div><div class="s">of 100</div></div>'+
+    '<div class="stat"><div class="k">Perfect</div><div class="v">'+pct+'</div><div class="s">'+st.perfect+' hands</div></div>'+
+  '</section>';
+}
+
+function msgHTML(){
+  if(S.phase==='ready'&&!S.result) return '<div class="msg"><div>Press DEAL to start<small>$'+BET+' bet · '+vlabel()+' Jacks or Better</small></div></div>';
+  if(S.phase==='dealt') return '<div class="msg"><div>Tap cards to hold, then DRAW</div></div>';
+  const r=S.result;
+  if(r.cat===0) return '<div class="msg"><div>No win<small>'+signed(-BET)+'</small></div></div>';
+  return '<div class="msg"><div>'+CAT_NAMES[r.cat]+' — pays '+money(r.payout)+'<small>'+signed(r.payout-BET)+' on the hand</small></div></div>';
+}
+
+function hintBoxHTML(){
+  if(!(S.phase==='dealt'&&S.hintShown&&S.analysis)) return '';
+  const b=S.analysis.list[0];
+  return '<div class="hintbox"><b>Best play:</b> '+describeHold(S.hand,b.mask)+'<div class="cardsline">'+(b.mask?'Hold ':'')+chips(S.hand,b.mask)+'</div>'+
+    '<div class="note" style="margin-top:4px">Expected return '+money(b.ev*BET,2)+' on a '+money(BET)+' bet</div></div>';
+}
+
+function coachHTML(){
+  if(S.phase!=='done'||!S.coach) return '';
+  const c=S.coach, t=tier(c.score), a=S.analysis;
+  let txt;
+  if(c.optimal){
+    txt='You played this hand perfectly: <b>'+describeHold(c.dealt,c.mask)+'</b>.';
+  }else{
+    txt='You held <b>'+describeHold(c.dealt,c.mask)+'</b>. Best was <b>'+describeHold(c.dealt,c.bestMask)+'</b>. '+
+      'That play ranked #'+c.rank+' of 32 and cost about <b>'+money(c.loss*BET,2)+'</b> in expected value.';
+  }
+  if(c.hintUsed) txt+=' <span style="color:var(--muted)">(Hint used.)</span>';
+  let h='<section class="coach"><div class="scoreRow"><div class="scoreBig" style="color:'+t.c+'">'+c.score+'<span>/ 100</span></div>'+
+    '<div><div class="tier" style="color:'+t.c+'">'+t.l+'</div><div class="ctext">'+txt+'</div></div></div>'+
+    '<button class="detailbtn" data-a="detail">'+(S.showDetail?'Hide analysis':'Detailed analysis — top 5 plays')+'</button>';
+  if(S.showDetail){
+    const rows=a.list.slice(0,5).map((e,i)=>({e,rk:i+1}));
+    const inTop=a.list.slice(0,5).some(e=>e.mask===c.mask);
+    h+='<table><thead><tr><th>#</th><th>Play</th><th style="text-align:right">EV</th><th style="text-align:right">vs best</th></tr></thead><tbody>';
+    const row=(e,rk,extra)=>{
+      const you=e.mask===c.mask;
+      const d=(e.ev-a.list[0].ev)*BET;
+      return '<tr class="'+(you?'you ':'')+(rk===1?'best':'')+'"><td>'+rk+'</td><td><b>'+describeHold(c.dealt,e.mask)+'</b>'+(you?'<span class="you-tag">YOU</span>':'')+
+        '<div class="cardsline">'+(e.mask?'':'<span style="color:var(--muted)">draw 5 new cards</span>')+chips(c.dealt,e.mask)+'</div></td>'+
+        '<td class="num">'+money(e.ev*BET,2)+'</td><td class="num '+(d<-1e-9?'neg':'')+'">'+(d<-1e-9?money(d,2):'best')+'</td></tr>';
+    };
+    rows.forEach(r=>{ h+=row(r.e,r.rk); });
+    if(!inTop){
+      const mine={mask:c.mask,ev:c.chosenEv};
+      h+='<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:2px">· · ·</td></tr>'+row(mine,c.rank);
+    }
+    h+='</tbody></table><div class="note">EV = average amount returned on a '+money(BET)+' bet if you make that play and play on. Score = 100 × e<sup>−5 × (EV lost, in bets)</sup>, so 100 means the optimal play.</div>';
+  }
+  return h+'</section>';
+}
+
+function gameHTML(){
+  const mainBtn=S.phase==='dealt'
+    ?'<button class="main" data-a="draw">DRAW</button>'
+    :'<button class="main" data-a="deal">DEAL · '+money(BET)+'</button>';
+  const hintBtn=(S.hintOpt&&S.phase==='dealt')
+    ?'<button class="hintbtn" data-a="hint">💡 Hint</button>':'';
+  let cards='<section class="table">';
+  for(let i=0;i<5;i++) cards+=cardHTML(i);
+  cards+='</section>';
+  return '<header><div class="title">Jacks or Better<span class="tag">'+vlabel()+'</span></div>'+
+      '<div style="display:flex;gap:6px"><button class="ghost'+(S.hintOpt?' on':'')+'" data-a="togglehint">Hints: '+(S.hintOpt?'ON':'OFF')+'</button>'+
+      '<button class="ghost" data-a="options"'+(S.phase==='dealt'?' disabled':'')+'>Options</button></div></header>'+
+    statsHTML()+payHTML()+cards+msgHTML()+hintBoxHTML()+
+    '<div class="controls">'+hintBtn+mainBtn+'</div>'+coachHTML()+
+    '<footer><span class="note" style="margin:0">Keys: 1–5 hold · Enter deal/draw</span>'+
+    '<button class="ghost'+(S.resetArm?' danger':'')+'" data-a="reset">'+(S.resetArm?'Tap again to confirm':'Reset stats')+'</button></footer>';
+}
+
+function optionsHTML(){
+  const st=S.stats;
+  return '<h1>Jacks or Better</h1><p class="sub">Video poker trainer with an exact-EV coach · '+money(BET)+' per hand (5 coins × $4)</p>'+
+    '<div class="sec">Paytable</div>'+
+    '<label class="opt"><input type="radio" name="pt" value="85"'+(S.variant==='85'?' checked':'')+'><div><b>8/5 Jacks or Better</b><span>Full house pays 8, flush pays 5 · about 97.3% return with perfect play</span></div></label>'+
+    '<label class="opt"><input type="radio" name="pt" value="96"'+(S.variant==='96'?' checked':'')+'><div><b>9/6 Jacks or Better</b><span>Full house pays 9, flush pays 6 · about 99.5% return with perfect play</span></div></label>'+
+    '<div class="sec">Training aids</div>'+
+    '<label class="opt"><input type="checkbox" id="hintopt"'+(S.hintOpt?' checked':'')+'><div><b>Show hint button</b><span>Adds a Hint button that reveals the optimal hold for the dealt hand. Off by default.</span></div></label>'+
+    '<details><summary>How the coach works</summary><p>Every hand, the coach computes the exact expected value of all 32 possible holds by checking every possible draw. Your score is 100 for the optimal play and drops with the expected value you gave up:</p>'+
+    '<p>About 86 ≈ $0.60 lost · about 61 ≈ $2 lost · about 8 ≈ $10 lost (per hand, on a $20 bet).</p>'+
+    '<p>After each hand you get your score, and a detailed analysis with the EV of the top 5 plays. Royal flush pays $3,200 at max coins.</p></details>'+
+    '<div class="startrow"><button class="main" style="width:100%" data-a="start">'+(st.hands?'Continue playing':'Start playing')+'</button></div>'+
+    (st.hands?'<div class="note" style="text-align:center;margin-top:14px">'+st.hands+' hands · avg score '+(st.scoreSum/st.hands).toFixed(1)+' · balance '+money(st.balance)+'</div>':'')+
+    '<div style="text-align:center;margin-top:12px"><button class="ghost'+(S.resetArm?' danger':'')+'" data-a="reset">'+(S.resetArm?'Tap again to confirm':'Reset stats')+'</button></div>';
+}
+
+function render(){
+  document.getElementById('app').innerHTML=S.screen==='options'?optionsHTML():gameHTML();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]'); if(!el||el.disabled) return;
+  const a=el.getAttribute('data-a');
+  if(a==='hold') toggleHold(+el.getAttribute('data-i'));
+  else if(a==='deal') deal();
+  else if(a==='draw') draw();
+  else if(a==='hint') showHint();
+  else if(a==='detail'){ S.showDetail=!S.showDetail; render(); }
+  else if(a==='reset') resetStats();
+  else if(a==='options'){ if(S.phase!=='dealt'){ S.screen='options'; render(); } }
+  else if(a==='start'){ S.screen='game'; save(); render(); }
+  else if(a==='togglehint'){ S.hintOpt=!S.hintOpt; save(); render(); }
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.name==='pt'){ S.variant=t.value; S.phase='ready'; S.result=null; S.coach=null; S.analysis=null; save(); }
+  else if(t.id==='hintopt'){ S.hintOpt=t.checked; save(); }
+});
+document.addEventListener('keydown',e=>{
+  if(S.screen!=='game') return;
+  if(e.key>='1'&&e.key<='5'){ toggleHold(+e.key-1); return; }
+  const tag=e.target&&e.target.tagName;
+  if((e.key==='Enter'||e.key===' ')&&tag!=='BUTTON'&&tag!=='INPUT'){
+    e.preventDefault();
+    if(S.phase==='dealt') draw(); else deal();
+  }
+});
+
+load();
+render();
+})();
+</script>
+</body>
+</html>
